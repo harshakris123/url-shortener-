@@ -1,0 +1,25 @@
+// Prisma schema file
+// Learn more: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // SQLite for easy local development — zero setup required.
+  // For production, switch to: provider = "postgresql"
+  // and set DATABASE_URL to your Postgres connection string.
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Url {
+  id          Int       @id @default(autoincrement())
+  shortCode   String    @unique
+  longUrl     String
+  clicks      Int       @default(0)
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime?
+
+  @@index([shortCode])
+}

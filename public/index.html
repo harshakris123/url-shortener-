@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URL Shortener</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 40px 16px;
+    }
+    .container { width: 100%; max-width: 640px; }
+    h1 { font-size: 28px; margin-bottom: 8px; }
+    p.subtitle { color: #94a3b8; margin-bottom: 24px; }
+    .card {
+      background: #1e293b;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    input, button {
+      font-size: 15px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      outline: none;
+    }
+    input {
+      width: 100%;
+      background: #0f172a;
+      color: #e2e8f0;
+      margin-bottom: 12px;
+    }
+    input::placeholder { color: #64748b; }
+    button {
+      background: #6366f1;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      width: 100%;
+      transition: background 0.2s;
+    }
+    button:hover { background: #4f46e5; }
+    .result {
+      margin-top: 16px;
+      padding: 14px;
+      background: #0f172a;
+      border-radius: 8px;
+      display: none;
+      word-break: break-all;
+    }
+    .result a { color: #818cf8; font-weight: 600; }
+    .error { color: #f87171; margin-top: 12px; display: none; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-weight: 500; }
+    a.link { color: #818cf8; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔗 URL Shortener</h1>
+    <p class="subtitle">Paste a long URL, get a short one. Built with Node, Express, TypeScript & Prisma.</p>
+
+    <div class="card">
+      <input type="text" id="longUrl" placeholder="https://example.com/very/long/url" />
+      <input type="text" id="customCode" placeholder="Custom alias (optional)" />
+      <button onclick="shortenUrl()">Shorten URL</button>
+      <div class="error" id="error"></div>
+      <div class="result" id="result"></div>
+    </div>
+
+    <div class="card">
+      <h3>Recent URLs</h3>
+      <table id="urlTable">
+        <thead>
+          <tr><th>Short</th><th>Original</th><th>Clicks</th></tr>
+        </thead>
+        <tbody id="urlTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const errorEl = document.getElementById('error');
+    const resultEl = document.getElementById('result');
+
+    async function shortenUrl() {
+      const longUrl = document.getElementById('longUrl').value.trim();
+      const customCode = document.getElementById('customCode').value.trim();
+
+      errorEl.style.display = 'none';
+      resultEl.style.display = 'none';
+
+      if (!longUrl) {
+        showError('Please enter a URL');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/shorten', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ longUrl, customCode: customCode || undefined }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          showError(data.error || 'Something went wrong');
+          return;
+        }
+
+        resultEl.style.display = 'block';
+        resultEl.innerHTML = `Short URL: <a href="${data.shortUrl}" target="_blank">${data.shortUrl}</a>`;
+        document.getElementById('longUrl').value = '';
+        document.getElementById('customCode').value = '';
+        loadUrls();
+      } catch (err) {
+        showError('Failed to connect to server');
+      }
+    }
+
+    function showError(msg) {
+      errorEl.style.display = 'block';
+      errorEl.textContent = msg;
+    }
+
+    async function loadUrls() {
+      try {
+        const res = await fetch('/api/urls');
+        const urls = await res.json();
+        const tbody = document.getElementById('urlTableBody');
+        tbody.innerHTML = '';
+        urls.forEach((u) => {
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td><a class="link" href="/${u.shortCode}" target="_blank">/${u.shortCode}</a></td>
+            <td title="${u.longUrl}">${u.longUrl.slice(0, 40)}${u.longUrl.length > 40 ? '...' : ''}</td>
+            <td>${u.clicks}</td>
+          `;
+          tbody.appendChild(row);
+        });
+      } catch (err) {
+        console.error('Failed to load urls', err);
+      }
+    }
+
+    loadUrls();
+  </script>
+</body>
+</html>
